@@ -1,45 +1,72 @@
-# Mini Pancing — Cloudflare Workers migration
+# Migrasi Mini Pancing ke Cloudflare Workers
 
-This is a staged migration. The existing Node.js application on `main` is
-kept intact while the Cloudflare version is developed on
-`cloudflare-workers-migration`.
+Migrasi dilakukan bertahap pada branch `cloudflare-workers-migration`. Branch `main` tetap berisi server Node.js lama dan tidak diubah.
 
-## Phase 1: Worker shell and tracing
+## Tahap 1 — kerangka Worker dan observability
 
-- `wrangler.jsonc` enables Workers Observability logs and traces.
-- Trace sampling is currently 100% (`head_sampling_rate: 1`) for early testing.
-- `cloudflare/worker.js` serves the existing `public/` frontend as static
-  assets and exposes `GET /health`.
-- This phase does **not** yet implement the game APIs.
+- Worker entry point: `cloudflare/worker.js`.
+- Static assets dilayani dari folder `public`.
+- Tracing dan logs Workers diaktifkan di `wrangler.jsonc`.
+- Endpoint `/health` tersedia.
 
-Cloudflare automatically traces Worker request handling and supported
-outbound fetches/binding operations. Mini Pancing is a game, not an AI agent,
-so it does not emit `invoke_agent`, `chat`, or `execute_tool` agent spans.
+## Tahap 2 — API game dan autentikasi Telegram
 
-## Remaining migration work
+Sudah dipindahkan ke Worker + D1:
 
-1. Replace Express routes with Worker-compatible request handlers.
-2. Move SQLite player/session/catch data to Cloudflare D1 and bind it in
-   Wrangler. Apply schema migrations before deployment.
-3. Replace Socket.IO signaling with a Worker-compatible WebSocket endpoint.
-   For durable lobby coordination, use a Durable Object.
-4. Move Telegram bot updates from long polling to a Telegram webhook endpoint;
-   store `BOT_TOKEN` as a Worker secret and set the webhook only after the
-   HTTPS Worker URL is deployed.
-5. Add Telegram `initData` verification to every protected HTTP and WebSocket
-   path. Never enable development authentication in production.
-6. Test fishing, bait purchases, leaderboard, reconnects, camera/screen
-   signaling, and Telegram Mini App launch before switching the bot URL.
+- Verifikasi Telegram Mini App `initData` menggunakan Web Crypto API.
+- `GET /api/state`
+- `POST /api/cast`
+- `POST /api/reel`
+- `POST /api/buy-bait`
+- `GET /api/leaderboard`
+- Skema D1 awal: `migrations/0001_initial_schema.sql` (players, catches, sessions).
 
-## Deploy the phase-1 shell
+Prepared statements dipakai untuk query yang menerima input. Klaim hasil tangkapan menghapus sesi sekali-pakai sebelum memberikan hadiah agar satu sesi tidak bisa diklaim berulang.
 
-Install dependencies and deploy from the repository root:
+### Siapkan database D1
 
-```sh
-npm install
-npx wrangler login
-npx wrangler deploy
-```
+Belum ada database Cloudflare yang dibuat atau dihubungkan dari sini. Setelah login Cloudflare dari komputer yang memiliki Node.js:
 
-Do not switch the Telegram bot or remove the existing Node server until the
-remaining API, database, and realtime migration phases have passed testing.
+1. Jalankan `npx wrangler login`.
+2. Buat database dan binding yang sesuai konfigurasi:
+
+   ```sh
+   npx wrangler d1 create mini-pancing-db --binding DB --update-config
+   ```
+
+   Perintah ini membuat database D1 dan menambahkan binding `DB` beserta ID ke `wrangler.jsonc`.
+3. Terapkan skema ke database lokal untuk pengujian:
+
+   ```sh
+   npx wrangler d1 migrations apply mini-pancing-db --local
+   ```
+
+4. Untuk database Cloudflare (remote), setelah memeriksa target database:
+
+   ```sh
+   npx wrangler d1 migrations apply mini-pancing-db --remote
+   ```
+
+5. Simpan token bot sebagai secret Worker, jangan masukkan token ke file Git:
+
+   ```sh
+   npx wrangler secret put BOT_TOKEN
+   ```
+
+6. Jalankan lokal dengan `npx wrangler dev`; setelah pengujian, deploy dengan `npx wrangler deploy`.
+
+Referensi resmi: [D1 binding](https://developers.cloudflare.com/d1/worker-api/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Wrangler D1 commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).
+
+## Yang belum selesai
+
+- Socket.IO lobby dan WebRTC signaling belum dipindahkan. Endpoint `/socket.io/` sementara mengembalikan HTTP 503. Tahap berikutnya perlu Durable Objects/WebSockets dan penyesuaian klien.
+- Integrasi bot Telegram masih menggunakan polling di server Node lama. Perlu webhook Worker dan konfigurasi URL HTTPS sebelum diaktifkan.
+- UI lama masih memuat klien Socket.IO; fitur kamera/lobi tidak berfungsi pada Worker sampai migrasi realtime selesai.
+- Belum dilakukan deploy atau pengujian end-to-end di akun Cloudflare. Database ID, token bot, dan URL aplikasi harus dikonfigurasi oleh pemilik akun.
+
+## Catatan keamanan
+
+- Jangan pernah commit `BOT_TOKEN`; gunakan `wrangler secret put BOT_TOKEN`.
+- Telegram `initData` diperiksa di server dan memiliki batas usia 24 jam.
+- Jangan mengalihkan bot atau URL produksi sebelum API, D1, realtime, dan alur Telegram selesai diuji.
+- Fitur AI-agent tracing tidak ditambahkan karena Mini Pancing adalah game, bukan AI agent. Workers tracing biasa sudah aktif.
