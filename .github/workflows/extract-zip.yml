@@ -1,0 +1,28 @@
+name: Extract Mini Pancing ZIP
+on:
+  push:
+    paths:
+      - "mini-pancing-online-v4.zip"
+      - ".github/workflows/extract-zip.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Extract app files
+        run: |
+          mkdir -p /tmp/mini-pancing
+          unzip -o mini-pancing-online-v4.zip -d /tmp/mini-pancing
+          test -f /tmp/mini-pancing/project/package.json
+          cp -a /tmp/mini-pancing/project/. .
+          rm -rf /tmp/mini-pancing
+          git add package.json server.js README.md .env.example public/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Extract Mini Pancing app source files" || echo "No changes to commit"
+          git push
