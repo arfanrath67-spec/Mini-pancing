@@ -7,6 +7,13 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mini-pancing-db",
+      "database_id": "6a8156a2-7a24-41df-8683-ae65116e95d0"
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": {
