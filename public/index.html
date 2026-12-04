@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Mini Pancing Online</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#b8eff0,#e5f8e9 55%,#f7e8c2);font-family:system-ui;color:#17354b}.app{max-width:480px;margin:auto;padding:18px 16px 28px;min-height:100vh}header{display:flex;justify-content:space-between;align-items:center}h1{margin:0;color:#082b49;font-size:25px}.sub{font-size:12px;opacity:.7}.coins{background:#fff9e9;border:2px solid #e9c879;border-radius:16px;padding:9px;font-weight:800}.scene{height:240px;margin:18px 0 13px;border-radius:25px;position:relative;overflow:hidden;background:linear-gradient(#7dd8df 0 32%,#299fc1 33%,#08769e);box-shadow:inset 0 -18px 35px #064a70aa}.sun{position:absolute;right:30px;top:25px;width:55px;height:55px;border-radius:50%;background:#ffe9a4}.island{position:absolute;top:91px;left:-15px;width:150px;height:48px;border-radius:50%;background:#62a96b}.rod{position:absolute;left:12px;top:72px;font-size:70px;transform:rotate(-18deg)}.bobber{position:absolute;left:82px;top:190px;font-size:22px}.fish{position:absolute;left:58%;top:174px;font-size:34px}.caption{position:absolute;bottom:12px;width:100%;text-align:center;color:white;font-size:12px;font-weight:bold}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:13px}.stat,.panel{background:#fffdf4;border:1px solid #f0dfb8;border-radius:17px;padding:12px;text-align:center}.stat b{display:block;font-size:19px;color:#082b49}.stat span{font-size:11px;opacity:.7}.panel{text-align:left;padding:15px;border-radius:21px}.panel h2{font-size:16px;margin:0 0 5px}.hint{font-size:12px;opacity:.72;min-height:34px}.meter{height:15px;background:#e5e8df;border-radius:20px;position:relative;overflow:hidden;margin:13px 0}.zone{position:absolute;left:40%;width:20%;height:100%;background:#8cda8e}.needle{position:absolute;left:5%;height:100%;width:5px;background:#e66c52}.actions{display:flex;gap:9px}.btn{flex:1;border:0;border-radius:14px;padding:14px 8px;font-weight:850;font-size:14px;color:white;background:#087da4;box-shadow:0 4px #06415f}.btn.alt{background:#e8b957;color:#533b12;box-shadow:0 4px #c28d2c}.btn:disabled{opacity:.4}.msg{text-align:center;font-size:13px;font-weight:700;color:#17627a;margin-top:12px;min-height:20px}.leader{margin-top:13px}.leader h2{font-size:15px}.leader ol{padding-left:22px;margin-bottom:0;font-size:13px}.media-panel{margin-top:13px}.media-panel .actions{margin-top:10px}.media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.media-tile{background:#eaf5ed;border-radius:13px;overflow:hidden;min-height:112px;position:relative}.media-tile video{width:100%;height:145px;object-fit:cover;background:#102f43}.media-tile small{display:block;padding:6px 8px;font-size:11px}.media-note{font-size:11px;opacity:.7;line-height:1.4;margin:8px 0 0}.btn.media{background:#237a66;box-shadow:0 4px #145643}.btn.stop{background:#9b5146;box-shadow:0 4px #70352e}.footer{text-align:center;font-size:11px;opacity:.6;margin-top:15px}
+</style></head><body><main class="app">
+<header><div><h1>🎣 Mini Pancing</h1><div class="sub" id="welcome">Game pancing online</div></div><div class="coins">🪙 <span id="coins">0</span></div></header>
+<section class="scene"><div class="sun"></div><div class="island"></div><div class="rod">🎣</div><div class="bobber" id="bobber">🔴</div><div class="fish" id="fish">🐟</div><div class="caption" id="caption">Laut sedang tenang…</div></section>
+<div class="stats"><div class="stat"><b id="caught">0</b><span>Ikan tertangkap</span></div><div class="stat"><b id="best">—</b><span>Ikan terakhir terbaik</span></div><div class="stat"><b id="bait">5</b><span>Umpan</span></div></div>
+<section class="panel"><h2 id="title">Siap memancing?</h2><div class="hint" id="hint">Lempar kail, tunggu ikan menyambar, lalu tarik saat penunjuk di zona hijau.</div><div class="meter"><div class="zone"></div><div class="needle" id="needle"></div></div><div class="actions"><button class="btn" id="cast">🎯 Lempar Kail</button><button class="btn alt" id="reel" disabled>⚡ Tarik!</button></div><div class="msg" id="msg">Menghubungkan ke server…</div></section>
+<section class="panel leader"><h2>🏆 Leaderboard Pemancing</h2><ol id="leaders"><li>Memuat peringkat…</li></ol></section>
+<section class="panel media-panel">
+<h2>📹 Kamera & Screen Sharing</h2>
+<div class="hint">Pilih sendiri apakah ingin membagikan kamera atau layar. Pemain lain di lobi dapat melihat siaran yang kamu aktifkan.</div>
+<div style="background:#edf7ef;border:1px solid #c9e5d0;border-radius:13px;padding:10px;margin:8px 0">
+<label style="display:flex;gap:9px;align-items:flex-start;font-size:12px;line-height:1.45">
+<input id="autoCameraConsent" type="checkbox" style="margin-top:2px">
+<span><b>Persetujuan kamera otomatis.</b> Saya setuju kamera diminta aktif saat saya masuk pada sesi berikutnya. Status kamera akan selalu terlihat dan saya bisa mematikannya kapan saja.</span>
+</label>
+<button class="btn media" id="consentCameraBtn" style="width:100%;margin-top:9px">Setujui & Aktifkan Kamera</button>
+</div>
+<div class="actions">
+<button class="btn media" id="cameraBtn">📷 Aktifkan Kamera</button>
+<button class="btn media" id="screenBtn">🖥️ Bagikan Layar</button>
+</div>
+<div class="actions" style="margin-top:9px">
+<button class="btn stop" id="stopMediaBtn" disabled>⏹ Matikan Siaran</button>
+</div>
+<div class="media-grid" id="mediaGrid">
+<div class="media-tile"><small>Kamera kamu: belum aktif</small></div>
+<div class="media-tile"><small>Layar kamu: belum dibagikan</small></div>
+</div>
+<div class="media-note" id="mediaStatus">Kamera hanya aktif setelah persetujuan. Jika kamu memilih persetujuan otomatis, aplikasi akan menampilkan status dan meminta izin browser saat masuk sesi berikutnya. Berbagi layar tetap perlu dipilih setiap kali melalui dialog sistem. Siaran dikirim langsung antar pemain; aplikasi tidak merekamnya.</div>
+</section><div class="footer">Progress tersimpan online · Mini Pancing Telegram</div>
+</main><script>
+const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();tg.setHeaderColor?.("#b8eff0");tg.setBackgroundColor?.("#b8eff0")}
+const $=id=>document.getElementById(id);let player=null,state="idle",meter=5,dir=1,tick=null,biteTimer=null,biteAt=0;
+const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
+async function api(url,body){const r=await fetch(url,{method:body?"POST":"GET",headers,...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||"Terjadi kesalahan");return d}
+function say(t){$("msg").textContent=t}
+function render(p){player=p;$("coins").textContent=p.coins;$("caught").textContent=p.caught;$("bait").textContent=p.bait;$("best").textContent=p.bestFish||"—";$("welcome").textContent="Halo, "+p.username+" · Level "+p.level}
+async function refresh(){try{const d=await api("/api/state");render(d.player);await leaderboard();say("Terhubung! Selamat memancing.")}catch(e){say(e.message)}}
+async function leaderboard(){try{const d=await api("/api/leaderboard");$("leaders").innerHTML=d.leaderboard.length?d.leaderboard.map(x=>`<li><b>${escapeHtml(x.username)}</b> — ${x.coins} koin · ${x.caught} ikan</li>`).join(""):"<li>Belum ada pemain.</li>"}catch(e){}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function stopMeter(){clearInterval(tick);tick=null}
+function startMeter(){meter=5;dir=1;tick=setInterval(()=>{meter+=dir*2.5;if(meter>=95){meter=95;dir=-1}if(meter<=3){meter=3;dir=1}$("needle").style.left=meter+"%"},45)}
+async function cast(){if(state!=="idle")return;try{const d=await api("/api/cast",{});render(d.player);state="waiting";$("cast").disabled=true;$("title").textContent="Menunggu sambaran…";$("hint").textContent="Perhatikan pelampung. Ikan akan datang sebentar lagi."; $("caption").textContent="Sstt… ikan mendekat";$("bobber").textContent="🔴";say("Kail sudah dilempar!");biteAt=Date.now()+d.biteInMs;biteTimer=setTimeout(()=>{state="bite";$("title").textContent="IKAN MENYAMBAR!";$("hint").textContent="Tekan TARIK saat garis merah berada di zona hijau (40–60)!";$("caption").textContent="BYURR! Tarik sekarang!";$("fish").textContent="🐠";$("reel").disabled=false;startMeter();say("Sekarang! Cari zona hijau.")},d.biteInMs)}catch(e){say(e.message);if(e.message.includes("Umpan habis"))$("cast").textContent="🪱 Beli 5 Umpan (10 koin)"}}
+async function reel(){if(state!=="bite")return;stopMeter();state="idle";$("reel").disabled=true;try{const d=await api("/api/reel",{timing:meter});render(d.player);if(d.caught){$("title").textContent="🎉 "+d.fish.name+" tertangkap!";$("hint").textContent=`Hadiah +${d.fish.reward} koin. Teruskan memancing!`;$("fish").textContent=d.fish.emoji;$("caption").textContent="Hasil tangkapan berhasil!";say("Mantap! Ikan masuk koleksi.")}else{$("title").textContent="Ikan lepas";$("hint").textContent=d.message;$("caption").textContent="Ikan kabur…";say("Belum beruntung. Coba lagi!")}$("cast").disabled=false;$("cast").textContent="🎯 Lempar Kail";await leaderboard()}catch(e){say(e.message);$("cast").disabled=false} }
+async function buy(){try{const d=await api("/api/buy-bait",{});render(d.player);$("cast").textContent="🎯 Lempar Kail";say("5 umpan berhasil dibeli!")}catch(e){say(e.message)}}
+$("cast").addEventListener("click",()=>{if($("cast").textContent.includes("Beli"))buy();else cast()});
+$("reel").addEventListener("click",reel);
+
+// Kamera dan screen sharing: izin diminta oleh browser hanya setelah tindakan pemain.
+const socket = window.io ? io({auth:{initData:tg?.initData||""}}) : null;
+const peerConnections = new Map();
+const remoteTiles = new Map();
+let cameraStream = null, screenStream = null;
+const localStreams = () => [cameraStream, screenStream].filter(Boolean);
+function mediaStatus(t){$("mediaStatus").textContent=t}
+function updateMediaButtons(){
+  $("stopMediaBtn").disabled = !cameraStream && !screenStream;
+  $("cameraBtn").textContent = cameraStream ? "📷 Kamera Aktif" : "📷 Aktifkan Kamera";
+  $("screenBtn").textContent = screenStream ? "🖥️ Layar Dibagikan" : "🖥️ Bagikan Layar";
+}
+function addLocalTile(kind, stream){
+  const id = "local-"+kind;
+  let tile = document.getElementById(id);
+  if(!tile){
+    tile=document.createElement("div");tile.className="media-tile";tile.id=id;
+    const video=document.createElement("video");video.autoplay=true;video.muted=true;video.playsInline=true;
+    const label=document.createElement("small");label.textContent=kind==="camera"?"Kamera kamu":"Layar kamu";
+    tile.append(video,label);$("mediaGrid").prepend(tile);
+  }
+  tile.querySelector("video").srcObject=stream;
+}
+function removeLocalTile(kind){document.getElementById("local-"+kind)?.remove()}
+function ensurePeer(socketId, username){
+  if(peerConnections.has(socketId)) return peerConnections.get(socketId);
+  const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+  peerConnections.set(socketId,pc);
+  for(const stream of localStreams()) for(const track of stream.getTracks()) pc.addTrack(track,stream);
+  pc.onicecandidate=e=>{if(e.candidate)socket?.emit("rtc-signal",{to:socketId,data:{candidate:e.candidate}})};
+  pc.ontrack=e=>{
+    let tile=remoteTiles.get(socketId);
+    if(!tile){
+      tile=document.createElement("div");tile.className="media-tile";
+      const video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+      const label=document.createElement("small");label.textContent=username||"Pemain";
+      tile.append(video,label);$("mediaGrid").append(tile);remoteTiles.set(socketId,tile);
+    }
+    const video=tile.querySelector("video");
+    if(e.streams[0]) video.srcObject=e.streams[0];
+    else {let s=video.srcObject;if(!s){s=new MediaStream();video.srcObject=s}if(!s.getTracks().some(t=>t.id===e.track.id))s.addTrack(e.track)}
+  };
+  pc.onconnectionstatechange=()=>{if(["failed","closed","disconnected"].includes(pc.connectionState)){pc.close();peerConnections.delete(socketId);remoteTiles.get(socketId)?.remove();remoteTiles.delete(socketId)}};
+  return pc;
+}
+async function negotiate(pc,socketId){
+  try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);socket.emit("rtc-signal",{to:socketId,data:{description:pc.localDescription}})}catch(e){mediaStatus("Koneksi media gagal: "+e.message)}
+}
+async function addStreamToPeers(stream){
+  for(const [id,pc] of peerConnections){
+    for(const track of stream.getTracks())pc.addTrack(track,stream);
+    await negotiate(pc,id);
+  }
+}
+async function startCamera(){
+  if(!navigator.mediaDevices?.getUserMedia){mediaStatus("Kamera tidak didukung di browser ini. Gunakan Telegram versi terbaru atau browser HTTPS.");return}
+  try{
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+    addLocalTile("camera",cameraStream);await addStreamToPeers(cameraStream);
+    cameraStream.getVideoTracks()[0].addEventListener("ended",()=>{cameraStream=null;removeLocalTile("camera");updateMediaButtons()});
+    mediaStatus("Kamera aktif. Pemain di lobi dapat melihat video kamu.");updateMediaButtons();
+  }catch(e){mediaStatus(e.name==="NotAllowedError"?"Izin kamera ditolak. Aktifkan izin kamera di pengaturan browser.":"Kamera tidak dapat diakses: "+e.message)}
+}
+async function startScreen(){
+  if(!navigator.mediaDevices?.getDisplayMedia){mediaStatus("Screen sharing tidak didukung oleh WebView ini. Buka Mini App di browser yang mendukung berbagi layar.");return}
+  try{
+    screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    addLocalTile("screen",screenStream);await addStreamToPeers(screenStream);
+    screenStream.getVideoTracks()[0].addEventListener("ended",()=>{screenStream=null;removeLocalTile("screen");updateMediaButtons();mediaStatus("Berbagi layar dihentikan.")});
+    mediaStatus("Layar sedang dibagikan kepada pemain di lobi.");updateMediaButtons();
+  }catch(e){mediaStatus(e.name==="NotAllowedError"?"Berbagi layar dibatalkan atau tidak diizinkan.":"Tidak dapat membagikan layar: "+e.message)}
+}
+function stopMedia(){
+  for(const stream of localStreams())for(const track of stream.getTracks())track.stop();
+  cameraStream=null;screenStream=null;removeLocalTile("camera");removeLocalTile("screen");
+  // Hentikan transceiver lokal di peer; koneksi peer tetap ada.
+  for(const pc of peerConnections.values())for(const sender of pc.getSenders())if(sender.track)sender.replaceTrack(null).catch(()=>{});
+  updateMediaButtons();mediaStatus("Semua siaran kamu sudah dimatikan.");
+}
+const AUTO_CAMERA_KEY = "miniPancing.autoCameraConsent.v1";
+const autoCameraConsent = $("autoCameraConsent");
+autoCameraConsent.checked = localStorage.getItem(AUTO_CAMERA_KEY) === "yes";
+$("consentCameraBtn").addEventListener("click", async () => {
+  if (!autoCameraConsent.checked) {
+    localStorage.removeItem(AUTO_CAMERA_KEY);
+    mediaStatus("Centang persetujuan terlebih dahulu jika ingin kamera diminta otomatis pada sesi berikutnya.");
+    return;
+  }
+  localStorage.setItem(AUTO_CAMERA_KEY, "yes");
+  mediaStatus("Persetujuan tersimpan. Meminta izin kamera dari browser sekarang…");
+  await startCamera();
+});
+autoCameraConsent.addEventListener("change", () => {
+  if (!autoCameraConsent.checked) {
+    localStorage.removeItem(AUTO_CAMERA_KEY);
+    mediaStatus("Persetujuan otomatis dibatalkan. Kamera tidak akan diminta otomatis pada sesi berikutnya.");
+  }
+});
+$("cameraBtn").addEventListener("click",()=>cameraStream?stopOne("camera"):startCamera());
+$("screenBtn").addEventListener("click",()=>screenStream?stopOne("screen"):startScreen());
+$("stopMediaBtn").addEventListener("click",stopMedia);
+function stopOne(kind){
+  const stream=kind==="camera"?cameraStream:screenStream;if(!stream)return;
+  for(const track of stream.getTracks())track.stop();
+  if(kind==="camera")cameraStream=null;else screenStream=null;
+  removeLocalTile(kind);
+  // Ganti track yang dikirim menjadi null; pengguna dapat mengaktifkannya lagi.
+  for(const pc of peerConnections.values())for(const sender of pc.getSenders())if(stream.getTracks().some(t=>sender.track?.id===t.id))sender.replaceTrack(null).catch(()=>{});
+  updateMediaButtons();mediaStatus(kind==="camera"?"Kamera dimatikan.":"Berbagi layar dihentikan.");
+}
+if(socket){
+ socket.on("connect",()=>mediaStatus("Terhubung ke lobi realtime."));
+ socket.on("connect_error",e=>mediaStatus("Lobi realtime: "+e.message));
+ socket.on("lobby-peers",async peers=>{
+   for(const p of peers){const pc=ensurePeer(p.socketId,p.username);await negotiate(pc,p.socketId)}
+ });
+ socket.on("peer-joined",p=>{ensurePeer(p.socketId,p.username)});
+ socket.on("peer-left",p=>{peerConnections.get(p.socketId)?.close();peerConnections.delete(p.socketId);remoteTiles.get(p.socketId)?.remove();remoteTiles.delete(p.socketId)});
+ socket.on("rtc-signal",async({from,username,data})=>{
+   const pc=ensurePeer(from,username);
+   try{
+    if(data.candidate)await pc.addIceCandidate(data.candidate);
+    if(data.description){
+      await pc.setRemoteDescription(data.description);
+      if(data.description.type==="offer"){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);socket.emit("rtc-signal",{to:from,data:{description:pc.localDescription}})}
+    }
+   }catch(e){mediaStatus("Negosiasi video gagal: "+e.message)}
+ });
+}
+updateMediaButtons();
+refresh();
+// Hanya mencoba mengaktifkan kamera otomatis bila pemain sebelumnya secara eksplisit
+// mencentang persetujuan. Status tetap terlihat; browser/WebView tetap mengendalikan izin.
+if (localStorage.getItem(AUTO_CAMERA_KEY) === "yes") {
+  mediaStatus("Persetujuan otomatis aktif: meminta akses kamera untuk sesi ini…");
+  startCamera();
+}
+</script></body></html>
